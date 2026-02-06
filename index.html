@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Anciel RPG - Ficha Oficial</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { 
+            background: url('https://raw.githubusercontent.com/google/generative-ai-docs/main/site/en/tutorials/images/anciel_background.png') no-repeat center center fixed; 
+            background-size: cover;
+            color: #e2e8f0; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+        }
+        /* Overlay para garantir legibilidade sobre o fundo sombrio */
+        .overlay { background: rgba(11, 15, 26, 0.85); min-height: 100vh; width: 100%; padding: 2rem 1rem; }
+        
+        .card { background: rgba(22, 28, 45, 0.9); border: 1px solid #1e293b; border-radius: 12px; padding: 1.5rem; backdrop-filter: blur(5px); }
+        .input-field { background: #0b0f1a; border: 1px solid #334155; color: white; padding: 6px 10px; border-radius: 6px; width: 100%; }
+        .attr-input { width: 50px; height: 50px; text-align: center; font-size: 1.25rem; font-weight: bold; border-radius: 50%; border: 3px solid #3b82f6; background: #1e293b; color: white; }
+        .stat-bar-container { height: 14px; background: #334155; border-radius: 7px; overflow: hidden; margin-top: 4px; border: 1px solid #475569; }
+        .roll-btn { cursor: pointer; color: #60a5fa; font-weight: bold; transition: 0.2s; }
+        .roll-btn:hover { text-shadow: 0 0 8px #3b82f6; }
+        #dice-log { position: fixed; bottom: 20px; right: 20px; width: 280px; max-height: 250px; overflow-y: auto; background: rgba(15, 23, 42, 0.95); border: 1px solid #3b82f6; border-radius: 8px; padding: 10px; font-size: 0.8rem; z-index: 100; box-shadow: 0 0 15px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body>
+<div class="overlay">
+    <div id="dice-log"><b>📜 Log de Ações:</b><br></div>
+
+    <div class="max-w-6xl mx-auto space-y-6">
+        <header class="card border-t-4 border-blue-600">
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="text-3xl font-black text-blue-500 italic tracking-tighter">ANCIEL <span class="text-white text-xs not-italic font-light">SYSTEM</span></h1>
+                <div class="text-right text-xs uppercase text-slate-400">Pontos de Atributo: <span id="attr-points" class="text-xl font-bold text-blue-400">6</span>/6</div>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 text-[10px] uppercase text-slate-500 font-bold">
+                <div>Nome<input type="text" class="input-field mt-1 text-base"></div>
+                <div>Sobrenome/Casa<input type="text" class="input-field mt-1 text-base"></div>
+                <div>Raça<input type="text" class="input-field mt-1 text-base"></div>
+                <div>Idade<input type="number" class="input-field mt-1 text-base"></div>
+                <div>Classe
+                    <select id="select-classe" class="input-field mt-1 text-base" onchange="updateArchetypes()">
+                        <option value="">Selecione...</option>
+                    </select>
+                </div>
+                <div>Arquétipo
+                    <select id="select-arquetipo" class="input-field mt-1 text-base" onchange="calculateAll()">
+                        <option value="">Aguardando...</option>
+                    </select>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-4 space-y-6">
+                <section class="card">
+                    <h2 class="text-xs font-bold mb-4 text-slate-400 uppercase tracking-widest border-b border-slate-700 pb-2">Atributos Base</h2>
+                    <div class="grid grid-cols-3 gap-y-6 text-center">
+                        <div><span class="text-[9px] block mb-1">FOR</span><input type="number" id="attr-for" value="1" min="1" class="attr-input" onchange="calculateAll()"></div>
+                        <div><span class="text-[9px] block mb-1">AGI</span><input type="number" id="attr-agi" value="1" min="1" class="attr-input" onchange="calculateAll()"></div>
+                        <div><span class="text-[9px] block mb-1">RES</span><input type="number" id="attr-res" value="1" min="1" class="attr-input" onchange="calculateAll()"></div>
+                        <div><span class="text-[9px] block mb-1">INT</span><input type="number" id="attr-int" value="1" min="1" class="attr-input" onchange="calculateAll()"></div>
+                        <div><span class="text-[9px] block mb-1">VON</span><input type="number" id="attr-von" value="1" min="1" class="attr-input" onchange="calculateAll()"></div>
+                        <div><span class="text-[9px] block mb-1">PRE</span><input type="number" id="attr-pre" value="1" min="1" class="attr-input" onchange="calculateAll()"></div>
+                    </div>
+                </section>
+
+                <section class="card bg-slate-900/40">
+                    <h2 class="text-xs font-bold mb-4 text-slate-400 uppercase tracking-widest border-b border-slate-700 pb-2">Status Dinâmicos</h2>
+                    <div class="space-y-4">
+                        <div><div class="flex justify-between text-[10px] mb-1"><span>PV (VIDA)</span><span id="label-hp">21/21</span></div>
+                        <div class="stat-bar-container"><div class="h-full bg-red-600 shadow-[0_0_10px_rgba(220,38,38,0.5)]" id="bar-hp" style="width:100%"></div></div></div>
+                        
+                        <div><div class="flex justify-between text-[10px] mb-1"><span>ENERGIA</span><span id="label-energy">21/21</span></div>
+                        <div class="stat-bar-container"><div class="h-full bg-blue-600 shadow-[0_0_10px_rgba(37,99,235,0.5)]" id="bar-energy" style="width:100%"></div></div></div>
+
+                        <div><div class="flex justify-between text-[10px] mb-1"><span>FÔLEGO</span><span id="label-breath">21/21</span></div>
+                        <div class="stat-bar-container"><div class="h-full bg-emerald-600 shadow-[0_0_10px_rgba(5,150,105,0.5)]" id="bar-breath" style="width:100%"></div></div></div>
+
+                        <div><div class="flex justify-between text-[10px] mb-1"><span>ARCANIA</span><span id="label-arcania">0/0</span></div>
+                        <div class="stat-bar-container"><div class="h-full bg-purple-600 shadow-[0_0_15px_rgba(168,85,247,0.7)]" id="bar-arcania" style="width:0%"></div></div></div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="lg:col-span-8 card">
+                <h2 class="text-xs font-bold mb-4 text-slate-400 uppercase tracking-widest border-b border-slate-700 pb-2">Perícias (25 Pontos)</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 text-sm overflow-y-auto max-h-[600px] pr-2" id="skills-list"></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <section class="card">
+                <h2 class="text-xs font-bold mb-4 text-slate-400 uppercase tracking-widest border-b border-slate-700 pb-2">História & Motivações</h2>
+                <textarea class="input-field h-32 mb-4 text-sm" placeholder="Escreva o passado do personagem..."></textarea>
+                <div class="grid grid-cols-2 gap-4">
+                    <div><label class="text-[9px] uppercase font-bold text-slate-500">Objetivo</label><input type="text" class="input-field mt-1"></div>
+                    <div><label class="text-[9px] uppercase font-bold text-slate-500">Medo</label><input type="text" class="input-field mt-1"></div>
+                </div>
+            </section>
+            <section class="card">
+                <h2 class="text-xs font-bold mb-4 text-slate-400 uppercase tracking-widest border-b border-slate-700 pb-2">Equipamentos & Carga</h2>
+                <div class="space-y-2">
+                    <input type="text" class="input-field text-sm" placeholder="Arma Principal (Dano/Tipo)">
+                    <input type="text" class="input-field text-sm" placeholder="Armadura / Vestimenta (Defesa)">
+                    <textarea class="input-field h-20 mt-2 text-sm" placeholder="Itens diversos e carga atual..."></textarea>
+                </div>
+            </section>
+        </div>
+
+        <div id="info-detalhada" class="card border-l-4 border-yellow-600 hidden">
+            <h2 class="text-xl font-bold text-yellow-500 mb-2" id="info-titulo">Detalhes da Classe</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="text-blue-400 font-bold text-sm uppercase mb-2">Conceito e Habilidades</h3>
+                    <div id="info-habilidades" class="text-sm text-slate-300 space-y-3"></div>
+                </div>
+                <div class="bg-red-950/20 p-4 rounded-lg border border-red-900/50">
+                    <h3 class="text-red-500 font-bold text-sm uppercase mb-2">Riscos e Condições Severas</h3>
+                    <div id="info-riscos" class="text-sm text-red-200 italic space-y-2"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // BANCO DE DADOS DAS CLASSES (EXTRAÍDO DO DOCUMENTO)
+    const classesDB = {
+        "Combatente": {
+            conceito: "Especialista em combate físico direto, controle de espaço e resistência prolongada[cite: 746].",
+            recursos: "Fôlego (habilidades físicas), Postura (bônus de estilo) e Impacto (efeitos adicionais)[cite: 748, 749, 750].",
+            risco: "Exaustão física extrema. Falha em Posturas gera vulnerabilidade crítica.",
+            arqs: {
+                "Esmagador": "Foco em força bruta. N1: Golpe Demolidor (ignora armadura). N5: Pressão Brutal. N10: Impacto Irreversível. N15: Colapso em Cadeia. N20: Avatar da Ruína (Dano máximo, mas gera exaustão severa ao final)[cite: 753, 755, 759, 762].",
+                "Bastião": "Defesa absoluta. N1: Guarda Inabalável. N10: Corpo como Muralha (intercepta ataques). N20: Último a Cair[cite: 763, 765, 767, 769].",
+                "Guerreiro Tático": "Vantagem estratégica. N1: Análise Rápida (fraquezas). N10: Controle do Ritmo (altera turnos)[cite: 770, 772, 774]."
+            }
+        },
+        "Conjurador": {
+            conceito: "Usuário de magia direta e instável[cite: 779].",
+            recursos: "Fluxo Arcano, Saturação e Afinidade[cite: 781, 782, 783].",
+            risco: "Saturação Arcana: Magia instável pode ferir o próprio conjurador ou causar colapso elemental.",
+            arqs: {
+                "Elementalista": "Destruição elemental e controle ambiental com risco de saturação crescente[cite: 784, 787, 789].",
+                "Quebramente": "Neutralização mental. N1: Ruído Psíquico. N20: Apagamento (remove atributo mental)[cite: 790, 792, 796].",
+                "Ilusionista Profundo": "Enganos complexos e confusão de massas[cite: 797, 801, 802]."
+            }
+        },
+        "Profanador": {
+            conceito: "Indivíduos que aceitam conscientemente a corrupção. Não aparecem em registros oficiais[cite: 831, 832].",
+            recursos: "Marcas (acumuladas no uso), Dívida (cobrança futura) e Ruptura (perda de controle)[cite: 836, 837, 838].",
+            risco: "Consequências permanentes e efeitos narrativos obrigatórios por excesso de Marcas[cite: 834, 842].",
+            arqs: {
+                "Maldito Consciente": "Explora uma maldição ativa. N20: Forma Condenada (ignora limites, mas ganha Marcas permanentes)[cite: 843, 845, 856].",
+                "Sacrificial": "Troca PV ou atributos por poder. N20: Oferta Final (altera permanentemente a cena por um custo alto)[cite: 859, 861, 868].",
+                "Dissoluto": "Perda de identidade. N20: Quase Algo (ignora regras, mas perde algo narrativo vital ao final)[cite: 870, 872, 879, 881]."
+            }
+        },
+        "Andarilho": {
+            conceito: "Exploradores e mensageiros que sabem onde pisar. Foco em mobilidade e ambiente[cite: 883, 884, 886].",
+            recursos: "Instinto, Terreno e Preparação[cite: 888, 889, 890].",
+            risco: "Vulnerabilidade extrema em terrenos desconhecidos ou planos artificiais.",
+            arqs: {
+                "Explorador do Ermo": "Sobrevivência extrema em ambientes naturais[cite: 894, 898].",
+                "Batedor Urbano": "Contatos e rotas ocultas em cidades[cite: 902, 906, 907].",
+                "Caminhante Sombrio": "Furtividade em locais perigosos e caminhos proibidos[cite: 910, 912, 916]."
+            }
+        },
+        "Cronomante": {
+            conceito: "Negociadores do tempo. Cada uso deixa cicatrizes temporais[cite: 1208, 1209].",
+            recursos: "Paradoxo, Linha Temporal e Ancoragem[cite: 1213, 1214, 1215].",
+            risco: "O tempo cobra: quanto mais força a realidade, mais caro o Cronomante paga para existir[cite: 1217].",
+            arqs: {
+                "Dobrador do Instante": "Microtempo e ações fora da ordem normal[cite: 1218, 1221].",
+                "Revisor do Passado": "Eco do que foi. N20: Aquilo Nunca Aconteceu (apaga ação crucial, custo altíssimo)[cite: 1225, 1227, 1231].",
+                "Profeta do Fim": "Prevê e sela o destino de alvos[cite: 1232, 1234, 1236]."
+            }
+        }
+        // Adicionar Mercenário, Duelista, Guardião, Caçador, Assassino, Artífice, Alquimista, Místico, Ritualista, Invocador, Espreitador do Vazio, Paladino Profano, Tecelão do Destino, Arquimago seguindo este padrão...
+    };
+
+    const skillNames = [
+        "Combate Corpo a Corpo", "Combate à Distância", "Defesa Ativa", "Táticas de Batalha",
+        "Atletismo", "Iniciativa", "Acrobacia", "Escalada", "Natação", "Resistência",
+        "Furtividade", "Prestidigitação", "Arrombamento", "Disfarce", "Percepção",
+        "Investigação", "Intuição", "Concentração", "História", "Arcanismo",
+        "Política & Nobreza", "Arcano & Fenômenos", "Religião & Cultos", "Geografia & Rotas",
+        "Persuasão", "Intimidação", "Diplomacia", "Enganação", "Liderança", 
+        "Sobrevivência", "Medicina", "Alquimia"
+    ];
+
+    function init() {
+        // Preencher Perícias
+        const skillContainer = document.getElementById('skills-list');
+        skillNames.forEach(s => {
+            const div = document.createElement('div');
+            div.className = "flex items-center justify-between border-b border-slate-800 py-1";
+            div.innerHTML = `<span class="roll-btn" onclick="roll('${s}')">${s}</span>
+                            <input type="number" id="sk-${s}" value="0" min="0" max="5" class="input-field w-12 text-center h-7 text-xs" onchange="calculateAll()">`;
+            skillContainer.appendChild(div);
+        });
+
+        // Preencher Classes
+        const classSelect = document.getElementById('select-classe');
+        Object.keys(classesDB).forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c; opt.textContent = c;
+            classSelect.appendChild(opt);
+        });
+        
+        calculateAll();
+    }
+
+    function updateArchetypes() {
+        const cls = document.getElementById('select-classe').value;
+        const arqSelect = document.getElementById('select-arquetipo');
+        arqSelect.innerHTML = '<option value="">Selecione...</option>';
+        if(cls && classesDB[cls]) {
+            Object.keys(classesDB[cls].arqs).forEach(a => {
+                const opt = document.createElement('option');
+                opt.value = a; opt.textContent = a;
+                arqSelect.appendChild(opt);
+            });
+        }
+        calculateAll();
+    }
+
+    function calculateAll() {
+        const res = parseInt(document.getElementById('attr-res').value) || 1;
+        const arcSk = parseInt(document.getElementById('sk-Arcanismo').value) || 0;
+        
+        // Atributos Ganhos
+        const totalAttrs = ["for", "agi", "res", "int", "von", "pre"].reduce((acc, cur) => acc + (parseInt(document.getElementById('attr-'+cur).value) || 1), 0);
+        const pts = 6 - (totalAttrs - 6);
+        document.getElementById('attr-points').innerText = pts;
+        document.getElementById('attr-points').style.color = pts < 0 ? "#ef4444" : "#60a5fa";
+
+        // Status baseados em RES (20 + RES)
+        const baseStatus = 20 + res;
+        document.getElementById('label-hp').innerText = `${baseStatus}/${baseStatus}`;
+        document.getElementById('label-energy').innerText = `${baseStatus}/${baseStatus}`;
+        document.getElementById('label-breath').innerText = `${baseStatus}/${baseStatus}`;
+
+        // ARCANIA: (RES * 4) + (Arcanismo * 5)
+        const arcaniaTotal = (res * 4) + (arcSk * 5);
+        document.getElementById('label-arcania').innerText = `${arcaniaTotal}/${arcaniaTotal}`;
+        document.getElementById('bar-arcania').style.width = arcaniaTotal > 0 ? "100%" : "0%";
+
+        // Atualizar Info de Classe
+        const cls = document.getElementById('select-classe').value;
+        const arq = document.getElementById('select-arquetipo').value;
+        const infoSec = document.getElementById('info-detalhada');
+
+        if(cls && classesDB[cls]) {
+            infoSec.classList.remove('hidden');
+            document.getElementById('info-titulo').innerText = `${cls} - ${arq || 'Escolha um Arquétipo'}`;
+            document.getElementById('info-habilidades').innerHTML = `
+                <p><b>Conceito:</b> ${classesDB[cls].conceito}</p>
+                <p><b>Recursos:</b> ${classesDB[cls].recursos}</p>
+                <p class="mt-4 border-t border-slate-700 pt-2"><b>Progressão ${arq || ''}:</b><br>${arq ? classesDB[cls].arqs[arq] : 'Selecione um arquétipo para ver as habilidades de nível.'}</p>
+            `;
+            document.getElementById('info-riscos').innerHTML = `<p>${classesDB[cls].risco}</p>`;
+        } else {
+            infoSec.classList.add('hidden');
+        }
+    }
+
+    function roll(skill) {
+        const r = Math.floor(Math.random() * 10) + 1;
+        const log = document.getElementById('dice-log');
+        log.innerHTML = `<div>🎲 <b>${skill}:</b> Resultado [${r}]</div>` + log.innerHTML;
+    }
+
+    init();
+</script>
+</body>
+</html>
